@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#c0567f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Caderneta">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icones/icon-192.png">
+<link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
+<title>Caderneta da Criança</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topo">
+    <div class="topo-in">
+      <div class="marca">
+        <div class="avatar" id="avatar">🌷</div>
+        <div style="flex:1;min-width:0">
+          <h1 id="nomeTopo">Caderneta da Criança</h1>
+          <p id="idadeTopo" class="sub"></p>
+        </div>
+        <span id="sync" class="tag" hidden></span>
+      </div>
+      <nav id="abas" hidden>
+        <button data-aba="inicio" class="ativa">Início</button>
+        <button data-aba="crescimento">Crescimento</button>
+        <button data-aba="vacinas">Vacinas</button>
+        <button data-aba="consultas">Consultas e exames</button>
+        <button data-aba="desenvolvimento">Desenvolvimento</button>
+        <button data-aba="saude">Saúde</button>
+        <button data-aba="perfil">Perfil</button>
+        <button data-aba="backup">Conexão</button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="app"></main>
+
+  <dialog id="modal">
+    <form method="dialog" id="modalForm">
+      <h2 id="modalTitulo"></h2>
+      <div id="modalCampos"></div>
+      <div class="modal-acoes">
+        <button type="button" class="btn sec" id="modalCancelar">Cancelar</button>
+        <button type="submit" class="btn" id="modalSalvar">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>

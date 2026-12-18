@@ -1,0 +1,5 @@
+# Dados da criança: ficam SÓ no repositório privado caderneta-dados
+dados-privados/
+dados.js
+*.json
+!manifest.webmanifest
