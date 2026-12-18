@@ -75,7 +75,7 @@ const CACHE_KEY = "caderneta-cache";    // última cópia dos dados (para abrir 
 const PEND_KEY = "caderneta-pendente";  // há alterações que ainda não subiram
 const OLD_KEY = "caderneta-app-v1";     // versão antiga (dados só no navegador)
 const ARQUIVO = "dados.json";
-const LISTAS = ["triagens", "medidas", "vacinas", "consultas", "marcos", "alergias", "medicamentos", "intercorrencias"];
+const LISTAS = ["triagens", "medidas", "vacinas", "consultas", "marcos", "alergias", "medicamentos", "intercorrencias", "laudos"];
 
 let cfg = lerJSON(CFG_KEY) || {};
 let DB = normalizar(lerJSON(CACHE_KEY));
@@ -330,7 +330,7 @@ function render() {
   document.title = p.nome ? `Caderneta · ${p.nome}` : "Caderneta da Criança";
   document.getElementById("abas").hidden = !conectado;
   document.querySelectorAll("#abas button").forEach(b => b.classList.toggle("ativa", b.dataset.aba === abaAtual));
-  const telas = { inicio, crescimento, vacinas, consultas, desenvolvimento, saude, perfil: telaPerfil, backup: telaConexao };
+  const telas = { inicio, crescimento, vacinas, consultas, laudos, desenvolvimento, saude, perfil: telaPerfil, backup: telaConexao };
   document.getElementById("app").innerHTML = conectado ? telas[abaAtual]() : telaConectar();
   desenharStatus();
 }
@@ -549,6 +549,62 @@ function consultas() {
   return h + `</div>`;
 }
 
+// ----- Resultados de exames -----
+// laudo: { nome, data, laboratorio, medico, itens: [{ grupo, nome, valor, unidade, referencia, situacao }], conclusao, obs }
+// "situacao" só repete o que o próprio documento marca (ex.: "Alto"); o app não interpreta resultados.
+let laudoAtual = null;
+function laudos() {
+  const todos = lista("laudos").sort(porData).reverse();
+  const nasc = pd(perfil().nascimento);
+  let h = `<div class="secao-cab"><h2>🧪 Resultados de exames</h2><button class="btn" data-acao="novoLaudo">+ Digitar resultado</button></div>`;
+  if (!todos.length) return h + `<div class="vazio">Nenhum resultado ainda. Mande a foto ou o PDF do exame para o Claude preencher, ou use “+ Digitar resultado”.</div>`;
+  const x = todos.find(l => l._id === laudoAtual) || todos[0];
+  h += `<div class="campo"><label for="escolheLaudo">Escolha o exame</label><select id="escolheLaudo">
+    ${todos.map(l => `<option value="${esc(l._id)}" ${l === x ? "selected" : ""}>${esc(l.nome || "Exame")}${l.data ? " — " + fd(l.data) : ""}</option>`).join("")}</select></div>`;
+  h += `<div class="card"><div class="secao-cab"><h2>${esc(x.nome || "Exame")} ${origemTag(x)}</h2>
+    <span style="white-space:nowrap"><button class="btn mini sec" data-editar-laudo="${esc(x._id)}">Editar</button>${btnDel("laudos", x)}</span></div>`;
+  const dados = [["Data", x.data ? fd(x.data) : ""], ["Idade no dia", nasc && x.data ? textoIdade(nasc, pd(x.data)) : ""], ["Laboratório / clínica", x.laboratorio], ["Médico(a)", x.medico]].filter(d => d[1]);
+  if (dados.length) h += `<dl class="kv">${dados.map(([r, v]) => `<dt>${r}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`;
+  h += `</div>`;
+  const itens = x.itens || [];
+  if (itens.length) {
+    let grupo = "";
+    h += `<div class="tabela-wrap" style="margin-top:16px"><table><thead><tr><th>Item</th><th>Resultado</th><th>Referência</th></tr></thead><tbody>`;
+    itens.forEach(i => {
+      if ((i.grupo || "") !== grupo) { grupo = i.grupo || ""; if (grupo) h += `<tr><th colspan="3">${esc(grupo)}</th></tr>`; }
+      h += `<tr><td>${esc(i.nome)}</td><td><b>${esc(i.valor)}</b> ${esc(i.unidade || "")}${i.situacao ? ` <span class="tag t-warn">${esc(i.situacao)}</span>` : ""}</td><td class="muted">${esc(i.referencia || "—")}</td></tr>`;
+    });
+    h += `</tbody></table></div>`;
+  }
+  const texto = (t, v) => v ? `<div class="card" style="margin-top:16px"><h3>${t}</h3><div style="white-space:pre-line">${esc(v)}</div></div>` : "";
+  h += texto("Laudo / conclusão", x.conclusao) + texto("Observações", x.obs);
+  return h + `<p class="muted pequeno">Confira os valores com o documento original. Quem interpreta o resultado é o pediatra.</p>`;
+}
+
+// Um item por linha: nome | valor | unidade | referência | marcação. Linha com "#" abre um grupo.
+function itensParaTexto(itens) {
+  let grupo = ""; const linhas = [];
+  (itens || []).forEach(i => {
+    if ((i.grupo || "") !== grupo) { grupo = i.grupo || ""; linhas.push("# " + grupo); }
+    linhas.push([i.nome, i.valor, i.unidade, i.referencia, i.situacao].map(v => v ?? "").join(" | ").replace(/[\s|]+$/, ""));
+  });
+  return linhas.join("\n");
+}
+function textoParaItens(t) {
+  let grupo = ""; const itens = [];
+  t.split("\n").map(l => l.trim()).filter(Boolean).forEach(l => {
+    if (l.startsWith("#")) { grupo = l.slice(1).trim(); return; }
+    const [nome, valor = "", unidade = "", referencia = "", situacao = ""] = l.split("|").map(v => v.trim());
+    itens.push({ grupo, nome, valor, unidade, referencia, situacao });
+  });
+  return itens;
+}
+function formLaudo(titulo, x, aoSalvar) {
+  abrirForm(titulo, [["nome", "Nome do exame (ex.: Hemograma)"], ["data", "Data", "date"], ["laboratorio", "Laboratório / clínica"], ["medico", "Médico(a)"],
+    ["itens", "Resultados: um por linha, no formato<br>nome | valor | unidade | referência", "textarea"], ["conclusao", "Laudo / conclusão", "textarea"], ["obs", "Observações", "textarea"]],
+    { ...x, itens: itensParaTexto(x.itens) }, o => aoSalvar({ ...o, itens: textoParaItens(o.itens) }));
+}
+
 // ----- Desenvolvimento -----
 function desenvolvimento() {
   const p = perfil(), nasc = pd(p.nascimento), regs = lista("marcos");
@@ -675,6 +731,7 @@ const F_CONSULTA = [["tipo", "Tipo", "select", ["Consulta", "Exame", "Vacina", "
 
 const ACOES = {
   novaMedida: () => abrirForm("Nova medida", [["data", "Data", "date"], ["peso", "Peso (kg ou gramas)", "number"], ["altura", "Comprimento/altura (cm)", "number"], ["pc", "Perímetro cefálico (cm)", "number"], ["obs", "Observações"]], { data: iso(hoje()) }, o => addItem("medidas", emKg(o))),
+  novoLaudo: () => formLaudo("Resultado de exame", { data: iso(hoje()) }, o => { addItem("laudos", o); laudoAtual = DB.laudos[DB.laudos.length - 1]._id; render(); }),
   novaConsulta: () => abrirForm("Nova consulta / exame", F_CONSULTA, { tipo: "Consulta" }, o => addItem("consultas", o)),
   novaVacinaExtra: () => abrirForm("Vacina fora do calendário", [["vacina", "Vacina"], ["dose", "Dose"], ["data", "Data", "date"], ["lote", "Lote"], ["local", "Local"]], { data: iso(hoje()) }, o => addItem("vacinas", o)),
   novoMarcoLivre: () => abrirForm("Nova conquista", [["marco", "O que ela fez?"], ["data", "Data", "date"], ["obs", "Observações"]], { data: iso(hoje()) }, o => addItem("marcos", o)),
@@ -714,7 +771,7 @@ document.getElementById("abas").addEventListener("click", e => {
 document.getElementById("modalCancelar").onclick = () => document.getElementById("modal").close();
 
 document.getElementById("app").addEventListener("click", e => {
-  const el = e.target.closest("[data-acao],[data-del],[data-aplicar],[data-marco],[data-feito],[data-graf],[data-ir],[data-editar-consulta]");
+  const el = e.target.closest("[data-acao],[data-del],[data-aplicar],[data-marco],[data-feito],[data-graf],[data-ir],[data-editar-consulta],[data-editar-laudo]");
   if (!el) return;
   const ds = el.dataset;
   if (ds.ir) { e.preventDefault(); abaAtual = ds.ir; render(); return; }
@@ -722,6 +779,11 @@ document.getElementById("app").addEventListener("click", e => {
   if (ds.graf) { graficoAtual = ds.graf; render(); return; }
   if (ds.del) { if (confirm("Excluir este registro?")) delItem(ds.del, ds.id); return; }
   if (ds.feito) { const k = ds.feito; mudar(d => { d.feitos[k] = true; }, "Marca lembrete como concluído"); return; }
+  if (ds.editarLaudo) {
+    const x = DB.laudos.find(l => l._id === ds.editarLaudo);
+    if (x) formLaudo("Editar resultado", x, o => updItem("laudos", x._id, o));
+    return;
+  }
   if (ds.editarConsulta) {
     const c = DB.consultas.find(x => x._id === ds.editarConsulta);
     if (c) abrirForm("Editar", F_CONSULTA, c, o => updItem("consultas", c._id, o));
@@ -740,6 +802,7 @@ document.getElementById("app").addEventListener("click", e => {
 });
 
 document.getElementById("app").addEventListener("change", e => {
+  if (e.target.id === "escolheLaudo") { laudoAtual = e.target.value; render(); return; }
   if (e.target.id !== "arquivoImport") return;
   const f = e.target.files[0]; if (!f) return;
   f.text().then(t => {
@@ -756,6 +819,6 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 window.addEventListener("online", () => sincronizar());
 
 const abaInicial = location.hash.slice(1);
-if (["inicio", "crescimento", "vacinas", "consultas", "desenvolvimento", "saude", "perfil", "backup"].includes(abaInicial)) abaAtual = abaInicial;
+if (["inicio", "crescimento", "vacinas", "consultas", "laudos", "desenvolvimento", "saude", "perfil", "backup"].includes(abaInicial)) abaAtual = abaInicial;
 render();
 sincronizar();
