@@ -94,8 +94,12 @@ function normalizar(d) {
     d[n] = Array.isArray(d[n]) ? d[n] : [];
     d[n].forEach((x, i) => { if (!x._id) x._id = `${n}-${i}-${Math.random().toString(36).slice(2, 7)}`; });
   });
+  d.medidas.forEach(emKg);
+  if (d.perfil.pesoNascer > 100) d.perfil.pesoNascer = d.perfil.pesoNascer / 1000;
   return d;
 }
+// Peso digitado em gramas (ex.: 3815) vira quilos (3,815)
+function emKg(m) { if (m && Number(m.peso) > 100) m.peso = Number(m.peso) / 1000; return m; }
 function guardarCache() { localStorage.setItem(CACHE_KEY, JSON.stringify(DB)); }
 
 function lista(nome) { return (DB[nome] || []).slice(); }
@@ -591,7 +595,7 @@ function saude() {
 // ----- Perfil -----
 const CAMPOS_PERFIL = [
   ["nome", "Nome"], ["nascimento", "Data de nascimento", "date"], ["horaNascimento", "Hora do nascimento"],
-  ["tipoSanguineo", "Tipo sanguíneo"], ["pesoNascer", "Peso ao nascer (kg)", "number"], ["comprimentoNascer", "Comprimento ao nascer (cm)", "number"],
+  ["tipoSanguineo", "Tipo sanguíneo"], ["pesoNascer", "Peso ao nascer (kg ou gramas)", "number"], ["comprimentoNascer", "Comprimento ao nascer (cm)", "number"],
   ["pcNascer", "Perímetro cefálico ao nascer (cm)", "number"], ["idadeGestacional", "Idade gestacional"], ["tipoParto", "Tipo de parto"],
   ["apgar", "Apgar"], ["maternidade", "Maternidade"], ["cartaoSUS", "Cartão SUS"], ["pediatra", "Pediatra"], ["observacoes", "Observações", "textarea"],
 ];
@@ -670,7 +674,7 @@ function abrirForm(titulo, campos, valores, aoSalvar) {
 const F_CONSULTA = [["tipo", "Tipo", "select", ["Consulta", "Exame", "Vacina", "Outro"]], ["titulo", "Descrição (ex.: Pediatra – 6 meses, Hemograma)"], ["data", "Data", "date"], ["hora", "Horário", "time"], ["profissional", "Profissional"], ["local", "Local"], ["resultado", "Resultado"], ["obs", "Observações", "textarea"]];
 
 const ACOES = {
-  novaMedida: () => abrirForm("Nova medida", [["data", "Data", "date"], ["peso", "Peso (kg)", "number"], ["altura", "Comprimento/altura (cm)", "number"], ["pc", "Perímetro cefálico (cm)", "number"], ["obs", "Observações"]], { data: iso(hoje()) }, o => addItem("medidas", o)),
+  novaMedida: () => abrirForm("Nova medida", [["data", "Data", "date"], ["peso", "Peso (kg ou gramas)", "number"], ["altura", "Comprimento/altura (cm)", "number"], ["pc", "Perímetro cefálico (cm)", "number"], ["obs", "Observações"]], { data: iso(hoje()) }, o => addItem("medidas", emKg(o))),
   novaConsulta: () => abrirForm("Nova consulta / exame", F_CONSULTA, { tipo: "Consulta" }, o => addItem("consultas", o)),
   novaVacinaExtra: () => abrirForm("Vacina fora do calendário", [["vacina", "Vacina"], ["dose", "Dose"], ["data", "Data", "date"], ["lote", "Lote"], ["local", "Local"]], { data: iso(hoje()) }, o => addItem("vacinas", o)),
   novoMarcoLivre: () => abrirForm("Nova conquista", [["marco", "O que ela fez?"], ["data", "Data", "date"], ["obs", "Observações"]], { data: iso(hoje()) }, o => addItem("marcos", o)),
@@ -678,7 +682,7 @@ const ACOES = {
   novaAlergia: () => abrirForm("Alergia", [["nome", "Alergia a"], ["reacao", "Reação"], ["obs", "Observações"]], {}, o => addItem("alergias", o)),
   novoMedicamento: () => abrirForm("Medicamento / suplemento", [["nome", "Nome"], ["dose", "Dose e frequência"], ["inicio", "Início", "date"], ["fim", "Fim", "date"], ["obs", "Observações"]], { inicio: iso(hoje()) }, o => addItem("medicamentos", o)),
   novaIntercorrencia: () => abrirForm("Intercorrência", [["data", "Data", "date"], ["descricao", "Descrição"], ["obs", "Observações", "textarea"]], { data: iso(hoje()) }, o => addItem("intercorrencias", o)),
-  editarPerfil: () => abrirForm("Editar perfil", CAMPOS_PERFIL.map(([k, r, t]) => [k, r, t || "text"]), perfil(), o => mudar(d => { d.perfil = { ...d.perfil, ...o }; }, "Edita perfil")),
+  editarPerfil: () => abrirForm("Editar perfil", CAMPOS_PERFIL.map(([k, r, t]) => [k, r, t || "text"]), perfil(), o => { if (o.pesoNascer > 100) o.pesoNascer /= 1000; mudar(d => { d.perfil = { ...d.perfil, ...o }; }, "Edita perfil"); }),
   exportar: () => {
     const blob = new Blob([JSON.stringify(DB, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
