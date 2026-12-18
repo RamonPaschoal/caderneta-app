@@ -179,6 +179,26 @@ async function sincronizar() {
   }
 }
 
+// Com o app aberto na tela, confere de tempos em tempos se outro aparelho salvou algo.
+// Só redesenha quando há novidade, para não atrapalhar quem está lendo ou digitando.
+const INTERVALO_MS = 60000;
+const ocupado = () => sync.estado === "salvando" || sync.estado === "carregando";
+async function verificarNovidades() {
+  if (!cfg.token || document.visibilityState !== "visible" || ocupado()) return;
+  const antes = sha, chave = cfg.token;
+  try {
+    const novo = await baixar();
+    // Se algo foi salvo (ou o aparelho foi desconectado) durante a consulta, esta resposta já está velha
+    if (cfg.token !== chave || ocupado() || sha !== antes) return;
+    if (localStorage.getItem(PEND_KEY)) return sincronizar();   // ficou algo sem enviar: tenta de novo
+    if (novo.sha !== sha) { DB = novo.data; sha = novo.sha; guardarCache(); status("ok"); render(); }
+    else if (sync.estado !== "ok") status("ok");
+  } catch (e) {
+    if (cfg.token !== chave || ocupado()) return;
+    status(e instanceof TypeError ? "offline" : "erro", e instanceof TypeError ? "Sem conexão — mostrando a última cópia salva." : e.message);
+  }
+}
+
 function mudar(op, msg) {
   op(DB); guardarCache(); render();
   if (!cfg.token) return;
@@ -691,7 +711,7 @@ function telaConexao() {
     <ol class="pequeno" style="margin:0;padding-left:20px">
       <li>Tire foto das páginas do caderninho (gráficos de peso/altura, vacinas, consultas, triagens, marcos).</li>
       <li>Mande as fotos para o Claude e peça para preencher.</li>
-      <li>O Claude grava no repositório privado. Nos aparelhos, toque em “Atualizar agora” (ou reabra o app).</li>
+      <li>O Claude grava no repositório privado. Com o app aberto, as novidades aparecem sozinhas em até 1 minuto (ou toque em “Atualizar agora”).</li>
     </ol>
     <p class="muted pequeno">Os itens com 📒 vieram das fotos da caderneta.</p>
   </div>`;
@@ -817,6 +837,7 @@ document.getElementById("app").addEventListener("keydown", e => {
 // Ao voltar para o app (trocar de aba / desbloquear o celular), busca alterações feitas em outro aparelho
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && sync.estado !== "salvando") sincronizar(); });
 window.addEventListener("online", () => sincronizar());
+setInterval(verificarNovidades, INTERVALO_MS);
 
 const abaInicial = location.hash.slice(1);
 if (["inicio", "crescimento", "vacinas", "consultas", "laudos", "desenvolvimento", "saude", "perfil", "backup"].includes(abaInicial)) abaAtual = abaInicial;
