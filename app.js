@@ -308,7 +308,7 @@ function emDias(n) {
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const num = (v, casas = 2) => (v == null || v === "" || isNaN(v)) ? "—" : Number(v).toLocaleString("pt-BR", { maximumFractionDigits: casas });
 const origemTag = x => x.origem === "caderneta" ? `<span class="origem" title="Veio das fotos da caderneta">📒</span>` : "";
-const btnDel = (nome, x) => x._id ? `<button class="btn del" data-del="${nome}" data-id="${x._id}" title="Excluir">✕</button>` : "";
+const btnDel = (nome, x) => x._id ? `<button class="btn del" data-del="${esc(nome)}" data-id="${esc(x._id)}" title="Excluir">✕</button>` : "";
 const porData = (a, b) => (a.data || "").localeCompare(b.data || "");
 
 function statusVacinas() {
@@ -448,7 +448,7 @@ function cardLembrete(c) {
       ${c.obs ? `<div class="pequeno" style="margin-top:4px">${esc(c.obs)}</div>` : ""}
       <div style="margin-top:8px;display:flex;gap:6px">
         <button class="btn mini sec" data-feito="${esc(chaveFeito(c))}">✓ Concluído</button>
-        <button class="btn mini sec" data-editar-consulta="${c._id}">Editar</button>
+        <button class="btn mini sec" data-editar-consulta="${esc(c._id)}">Editar</button>
       </div>
     </div></div>`;
 }
@@ -564,7 +564,7 @@ function consultas() {
     ${passadas.map(c => `<tr><td>${fd(c.data)}</td><td><span class="tag ${c.tipo === "Exame" ? "t-info" : "t-pri"}">${esc(c.tipo || "Consulta")}</span></td>
       <td><b>${esc(c.titulo)}</b> ${origemTag(c)}</td><td>${esc([c.profissional, c.local].filter(Boolean).join(" · "))}</td>
       <td>${esc(c.resultado || "")}${c.resultado && c.obs ? "<br>" : ""}<span class="muted">${esc(c.obs || "")}</span></td>
-      <td style="white-space:nowrap"><button class="btn mini sec" data-editar-consulta="${c._id}">Editar</button>${btnDel("consultas", c)}</td></tr>`).join("")}
+      <td style="white-space:nowrap"><button class="btn mini sec" data-editar-consulta="${esc(c._id)}">Editar</button>${btnDel("consultas", c)}</td></tr>`).join("")}
     </tbody></table></div>` : `<div class="vazio">Nenhum registro.</div>`;
   return h + `</div>`;
 }
